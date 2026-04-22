@@ -1,9 +1,22 @@
-import fitz
+#!/usr/bin/env -S uv run --script
+# /// script
+# dependencies = [
+#   "pathlib",
+#   "opencv-python-headless",
+#   "pyzbar",
+#   "pymupdf",
+#   "numpy"
+# ]
+# ///
+
+from collections import defaultdict
+from pathlib import Path
+
 import cv2
+import fitz
 import numpy as np
 from pyzbar.pyzbar import decode
-from pathlib import Path
-from collections import defaultdict
+
 
 def leer_qr_en_pagina(pagina):
     pix = pagina.get_pixmap(dpi=300)
@@ -12,6 +25,7 @@ def leer_qr_en_pagina(pagina):
     if decoded:
         return decoded[0].data.decode("utf-8")
     return None
+
 
 def separar_por_alumno(pdf_entrada, carpeta_salida):
     doc = fitz.open(pdf_entrada)
@@ -29,6 +43,7 @@ def separar_por_alumno(pdf_entrada, carpeta_salida):
         for i in paginas:
             nuevo_doc.insert_pdf(doc, from_page=i, to_page=i)
         nuevo_doc.save(Path(carpeta_salida) / f"{alumno_id}.pdf")
+
 
 # Ejemplo de uso
 separar_por_alumno("formulario_escaneado.pdf", "pdfs_por_alumno")
