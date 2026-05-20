@@ -9,6 +9,11 @@
 # ]
 # ///
 
+"""
+Módulo para la generación de PDFs individualizados con QR.
+"""
+
+import argparse
 import csv
 from pathlib import Path
 from typing import Iterable, List, Optional
@@ -238,25 +243,28 @@ def leer_alumnos_desde_csv(csv_path: str) -> List[dict]:
 
 # Ejemplo de uso (solo cuando se ejecuta como script)
 if __name__ == "__main__":
-    # Ejemplo de cómo usar la nueva función:
-    csv_file = "/Users/rocarvaj/Downloads/Calificaciones-4165-V-MAT127-1-1-2026-Prueba 1-749007.csv"
-    alumnos = leer_alumnos_desde_csv(csv_file)
-
-    # alumnos = [
-    #     {"id": "2047329", "nombre": "Carlos Andres Bowen Baque"},
-    #     {"id": "2047342", "nombre": "Antonia Morales Morales Athens"},
-    #     {"id": "C789"},  # sin nombre
-    # ]
-
-    # Generar PDFs individuales (ajusta rutas según tus archivos)
-    # Cambia interleave_blank_pages=True si deseas intercalar páginas en blanco con QR
-    generar_pdfs_por_alumno(
-        alumnos,
-        "2026-1-Test01-MAT127-ARDI-EN.pdf",
-        "salida_pdfs",
-        interleave_blank_pages=True,
+    parser = argparse.ArgumentParser(
+        description="Genera PDFs individualizados con código QR y nombre de alumno."
+    )
+    parser.add_argument("csv_file", help="Ruta al archivo CSV con alumnos")
+    parser.add_argument("pdf_base", help="Ruta al archivo PDF base")
+    parser.add_argument(
+        "-o", "--output-dir", default="salida_pdfs", help="Carpeta de salida"
+    )
+    parser.add_argument(
+        "-m", "--merged", default="todos_alumnos.pdf", help="Nombre del PDF unificado"
+    )
+    parser.add_argument(
+        "-b", "--blank-pages", action="store_true", help="Intercalar páginas en blanco"
     )
 
-    # Unir PDFs en un único archivo
-    merged_path = merge_pdfs_in_folder("salida_pdfs", "todos_alumnos.pdf")
+    args = parser.parse_args()
+    alumnos = leer_alumnos_desde_csv(args.csv_file)
+    print(f"Generando PDFs para {len(alumnos)} alumnos...")
+
+    generar_pdfs_por_alumno(
+        alumnos, args.pdf_base, args.output_dir, interleave_blank_pages=args.blank_pages
+    )
+
+    merged_path = merge_pdfs_in_folder(args.output_dir, args.merged)
     print(f"Merged PDF creado en: {merged_path}")
