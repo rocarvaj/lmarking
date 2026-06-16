@@ -73,6 +73,17 @@ def find_file_by_id(id_value: str, search_dir: Path, recursive: bool):
     return sorted(matches)
 
 
+def detect_csv_delimiter(csv_path: Path) -> str:
+    """Detect the CSV delimiter from the first chunk of the file."""
+    with csv_path.open(newline="", encoding="utf-8-sig") as f:
+        sample = f.read(4096)
+    try:
+        dialect = csv.Sniffer().sniff(sample, delimiters=';,')
+        return dialect.delimiter
+    except csv.Error:
+        return ';'
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Copy and rename submission files based on CSV."
@@ -100,6 +111,13 @@ def main():
         help="Search source-dir recursively for files named by id.",
     )
     parser.add_argument(
+        "--task-name",
+        "-t",
+        type=str,
+        default="Submission",
+        help="Task name to use in the renamed filename. Defaults to 'Submission'.",
+    )
+    parser.add_argument(
         "--dry-run", action="store_true", help="Show actions without copying files."
     )
     args = parser.parse_args()
@@ -120,15 +138,28 @@ def main():
     output_dir: Path = args.output_dir
     output_dir.mkdir(parents=True, exist_ok=True)
 
+    def parse_id_value(row: dict) -> str:
+        raw_id = (row.get("Identificador") or row.get("id") or "").strip()
+        if not raw_id:
+            return ""
+        match = re.match(r"^(?:Participante\s*)?(\d+)$", raw_id, flags=re.IGNORECASE)
+        return match.group(1) if match else raw_id
+
     # Read CSV
+    delimiter = detect_csv_delimiter(csv_path)
     rows = []
     with csv_path.open(newline="", encoding="utf-8-sig") as f:
-        reader = csv.DictReader(f, delimiter=";")
+        reader = csv.DictReader(f, delimiter=delimiter)
         # Ensure expected headers exist
-        if "id" not in reader.fieldnames or "Nombre completo" not in reader.fieldnames:
+        if not reader.fieldnames or "Nombre completo" not in reader.fieldnames:
             print(
-                "CSV must include headers 'id' and 'Nombre completo'. Found: "
-                + str(reader.fieldnames),
+                f"CSV must include header 'Nombre completo'. Found: {reader.fieldnames}",
+                file=sys.stderr,
+            )
+            sys.exit(2)
+        if "Identificador" not in reader.fieldnames and "id" not in reader.fieldnames:
+            print(
+                f"CSV must include header 'Identificador' or 'id'. Found: {reader.fieldnames}",
                 file=sys.stderr,
             )
             sys.exit(2)
@@ -139,7 +170,7 @@ def main():
     copied = []
     duplicates = {}
     for r in rows:
-        id_value = (r.get("id") or "").strip()
+        id_value = parse_id_value(r)
         full_name = (r.get("Nombre completo") or "").strip()
         if not id_value:
             missing.append((id_value, full_name, "no-id"))
@@ -164,7 +195,8 @@ def main():
         # We don't use the sanitize_name function, Moodle likes spaces and weird characters
         # sanitized = sanitize_name(full_name)
         sanitized = full_name
-        dest_name = f"{sanitized}_{id_value}_assignsubmission_file_Test1.pdf"
+        task_name = args.task_name.strip() or "Submission"
+        dest_name = f"{sanitized}_{id_value}_assignsubmission_file_{task_name}.pdf"
         dest = output_dir / dest_name
 
         print(f"[COPY] {src} -> {dest}")
