@@ -5,7 +5,8 @@
 #   "opencv-python-headless",
 #   "pyzbar",
 #   "pymupdf",
-#   "numpy"
+#   "numpy",
+#   "rapidocr-onnxruntime"
 # ]
 # ///
 
@@ -15,13 +16,22 @@ separar el documento en archivos individuales por alumno.
 """
 
 import argparse
+import re
 from collections import defaultdict
+from functools import lru_cache
 from pathlib import Path
 
 import cv2
 import fitz
 import numpy as np
 from pyzbar.pyzbar import ZBarSymbol, decode
+from rapidocr_onnxruntime import RapidOCR
+
+
+@lru_cache(maxsize=1)
+def _get_lector_ocr():
+    """Crea (una sola vez) el lector OCR, ya que su carga es costosa."""
+    return RapidOCR()
 
 
 def leer_qr_en_pagina(pagina):
@@ -72,6 +82,34 @@ def leer_qr_en_pagina(pagina):
     decoded = decode(img_full, symbols=[ZBarSymbol.QRCODE])
     if decoded:
         return decoded[0].data.decode("utf-8")
+
+    # Fallback 3: OCR the printed "ID: <número>" label to the left of the QR code
+    return leer_id_impreso(pagina, roi_rect)
+
+
+def leer_id_impreso(pagina, roi_qr):
+    """
+    Busca y extrae el número impreso junto al QR (formato "ID: 2132690"),
+    útil cuando el propio código QR no puede ser decodificado.
+
+    `roi_qr` es el rectángulo donde se buscó el QR; el texto se asume
+    ubicado inmediatamente a su izquierda.
+    """
+    ancho_etiqueta = roi_qr.width * 1.5
+    roi_texto = fitz.Rect(
+        max(roi_qr.x0 - ancho_etiqueta, 0), roi_qr.y0, roi_qr.x0, roi_qr.y1
+    )
+
+    pix_texto = pagina.get_pixmap(dpi=300, clip=roi_texto)
+    img_texto = cv2.imdecode(
+        np.frombuffer(pix_texto.tobytes("png"), np.uint8), cv2.IMREAD_COLOR
+    )
+
+    resultados, _ = _get_lector_ocr()(img_texto)
+    texto = " ".join(linea[1] for linea in resultados) if resultados else ""
+    match = re.search(r"ID\s*:?\s*(\d+)", texto, re.IGNORECASE)
+    if match:
+        return match.group(1)
 
     return None
 
