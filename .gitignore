@@ -1,0 +1,11 @@
+__pycache__/
+.venv/
+*.egg-info/
+# Datos de alumnos y salidas: no versionar
+*.csv
+qrs/
+salida_pdfs/
+pdfs_por_alumno/
+feedback-files/
+*_imprimir.pdf
+*_retroalimentacion.zip
