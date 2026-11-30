@@ -5,9 +5,8 @@ description = "Evaluaciones impresas personalizadas con QR y retroalimentación 
 readme = "README.md"
 requires-python = ">=3.10,<3.14"
 dependencies = [
-    "pymupdf>=1.24",
+    "pymupdf>=1.24,<2",
     "qrcode[pil]>=7.4",
-    "opencv-python-headless>=4.8",
     "numpy>=1.24",
     "rapidocr-onnxruntime>=1.3",
     "gradio>=5.0",
